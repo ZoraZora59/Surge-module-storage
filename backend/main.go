@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -124,6 +126,23 @@ func main() {
 		// 删除模块
 		api.DELETE("/modules/:id", deleteModule)
 	}
+
+	// 前端静态资源与 SPA 刷新回退
+	const distDir = "../frontend/dist"
+	r.Static("/assets", distDir+"/assets")
+	r.GET("/", func(c *gin.Context) {
+		c.File(distDir + "/index.html")
+	})
+	r.NoRoute(func(c *gin.Context) {
+		if c.Request.Method == http.MethodGet &&
+			strings.Contains(c.GetHeader("Accept"), "text/html") &&
+			!strings.HasPrefix(c.Request.URL.Path, "/api/") &&
+			!strings.HasPrefix(c.Request.URL.Path, "/subscribe/") {
+			c.File(distDir + "/index.html")
+			return
+		}
+		c.JSON(404, gin.H{"error": "not found"})
+	})
 
 	// 启动服务器
 	if err := r.Run(":" + config.ServerPort); err != nil {
